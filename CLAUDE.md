@@ -1,99 +1,191 @@
 # Site Corretor Imobiliário — Nayton Palma
 
-Projeto de site para corretor independente de Salto/SP. Duas variações de design lado a lado num design canvas.
+Site para corretor independente de Salto/SP. Stack: Next.js 15 App Router + Express + PostgreSQL + Docker Compose.
 
 ## Estrutura
 
 ```
-index.html              → design canvas com 2 variants (A e B)
-design-canvas.jsx       → starter component (canvas pan/zoom, artboards)
-a/                      → Variant A · "Casa Aberta" — editorial, calorosa
-  legacy/index.html     → entry estático antigo com intro de logo + Lenis smooth scroll
-  legacy/styles.css     → CSS principal antigo
-  legacy/home.jsx       → Home, Nav, Icon, PropCard, ContactFoot e dados antigos
-  legacy/app.jsx        → Search, Details e App shell antigos
-  public/logo-np.png    → logo dourado NP usado pela versão Next.js atual
-b/                      → Variant B · "Páginas" — boutique, terracota
-  (mesma estrutura)
+frontend/                      → Next.js 15 (App Router, TypeScript)
+  app/
+    page.tsx                   → SPA root (renderiza <App />)
+    layout.tsx                 → metadata global, fontes, JSON-LD RealEstateAgent
+    globals.css                → todos os estilos do site
+    imoveis/
+      page.tsx                 → /imoveis — SPA + metadata CollectionPage
+      [id]/page.tsx            → /imoveis/[id] — SPA + metadata RealEstateListing
+      imovel.css               → estilos da página SEO de imóvel
+    admin/
+      page.tsx                 → /admin — painel administrativo
+      admin.css                → estilos do admin
+    api/
+      auth/route.ts            → login admin (JWT)
+      content/route.ts         → proxy para backend /api/content
+      upload/route.ts          → proxy para backend /api/upload
+    uploads/[...path]/route.ts → proxy runtime para CDN (evita bake de env em build)
+    sitemap.ts                 → /sitemap.xml (home + todos os imóveis)
+    robots.ts                  → /robots.txt
+    manifest.ts                → /manifest.webmanifest
+    opengraph-image.tsx        → OG image gerada via next/og
+  components/
+    App.tsx                    → AppProvider + AppShell (SPA root)
+    layout/
+      Nav.tsx                  → nav sticky com links <a href>, busca inline, mobile
+      Intro.tsx                → splash screen premium (~6.5s, sessionStorage)
+    property/
+      PropCard.tsx             → card de imóvel (boutique)
+      Search.tsx               → página de busca com filtros
+      SearchMap.tsx            → mapa Leaflet para busca
+      Details.tsx              → detalhe de imóvel (SPA)
+      DetailMap.tsx            → mapa Leaflet para detalhe
+    sections/
+      Home.tsx                 → hero, destaques, sobre, mapa, contato
+      ContactFoot.tsx          → rodapé de contato
+    admin/
+      AdminPanel.tsx           → painel de gestão de conteúdo
+      AdminLogin.tsx           → tela de login
+      LocationPicker.tsx       → seletor de localização via mapa + Nominatim
+    ui/
+      Icon.tsx                 → mapeia nomes lógicos → classes Font Awesome
+  context/
+    AppContext.tsx             → estado global: screen, activeProp, content, nav SPA
+  data/
+    site.ts                    → SITE constants + buildJsonLd()
+    content.ts                 → DEFAULT_CONTENT, normalizeContent, CONTENT_STORAGE_KEY
+    properties.ts              → dados demo de imóveis
+    constants.ts               → TYPES, ROOMS
+  lib/
+    format.ts                  → fmtBRL, fmtBRLshort, normalize
+    auth.ts                    → helpers JWT admin
+  types/index.ts               → Property, Transaction, Screen, ManagedContent, etc.
+
+backend/                       → Express + multer + pg
+  index.js                     → API REST: /api/content (GET/POST), /api/upload (POST)
+  db.js                        → pg.Pool + queries
+  migrate.js                   → migrations automáticas na inicialização
+  migrations/001_initial.sql   → schema PostgreSQL
+
+cdn/
+  nginx.conf                   → serve /uploads com cache longo
+
+docker-compose.yml             → postgres + backend + cdn + frontend
+legacy/                        → versão estática anterior (referência apenas)
 ```
 
-A é a variação principal e mais polida. B existe para comparação visual.
+## Navegação SPA
 
-## Conceito · Variant A (Casa Aberta)
+- Screen `home` → URL `/`
+- Screen `search` → URL `/imoveis`
+- Screen `details` → URL `/imoveis/${prop.id}`
+- Navegação via `history.pushState` — sem hashes (`#`)
+- `popstate` restaura screen a partir do pathname
+- Links do nav são `<a href="...">` reais (acessíveis, ctrl+clique funciona)
+- Âncoras in-page (Sobre, Bairros, Contato) usam `href="/#about"` etc.
+- Intro pulada automaticamente em `/imoveis/` (usuário vindo do Google não espera splash)
 
-Cara de **boutique imobiliária**, hospitalidade de luxo. Tipografia editorial (Cormorant Garamond serif + Instrument Sans + JetBrains Mono). Paleta: fundo branco/off-white sem cor de fundo dominante, ink escuro espresso, dourado `#C8A23A` reservado para acentos sutis (filetes, italics, citações), seções com cinza-pedra alternado.
+## Conceito visual (Casa Aberta)
+
+Boutique imobiliária. Tipografia: Cormorant Garamond (serif) + Instrument Sans + JetBrains Mono.
+
+Paleta:
+- Fundo branco/off-white; seções alternadas em cinza-pedra
+- Ink espresso `#1F1A12` para texto principal
+- Dourado `#C8A23A` reservado para acentos (filetes, italics, hover do logo)
+- Sem gradients agressivos, sem fundo creme dominante
 
 ### Tela de intro
-Apresentação premium na entrada (sessionStorage para não repetir): fundo `#0B0906` com halos radiais dourados, logo NP, régua + monogram "N · P", nome, tagline, CRECI/cidade. ~4.6s.
+`sessionStorage` impede repetição. Fundo `#0B0906`, halos dourados, logo NP, régua "N · P", nome, tagline, CRECI. ~6.5s total. Não mostra em `/imoveis/[id]`.
 
-### Header
-Apenas o logo NP (44px altura) — sem nome, sem CRECI. Logo com hover sombra dourada.
+### Nav
+Logo NP (44px altura) sem nome/CRECI. Hover: sombra dourada. Links `<a>` com hrefs reais.
 
 ### Smooth scroll
-**Lenis** (`unpkg.com/lenis@1.1.13`) inicializado em `index.html`. Duração 1.2s, lerp 0.085, easing exponencial. Cliques no menu usam `__lenis.scrollTo(target, { duration: 1.6, easing: t => 1-(1-t)**4, offset: -nav })`.
+Lenis (npm) inicializado no `AppContext`. Duração 1.2s, lerp 0.085, easing exponencial.
+Cross-screen (ex: clicar "Sobre" estando em "Imóveis"): `setScreen('home')` → 2 RAFs → retry até 30 frames → `scrollTo`. Nunca `setTimeout` fixo.
 
-Para âncoras cross-screen (clicar "Sobre" estando em "Imóveis"): troca pra home, espera 2 RAFs, retry com `requestAnimationFrame` até 30 frames procurando o elemento, então scrollTo. Nunca usar setTimeout fixo para isso.
-
-### Hero
-Coluna única, max-width 760px. **h1: "A casa certa, no bairro *certo*."** ("certo" em italic dourado).
-Bloco de **serviços**: 01 Comprar / 02 Vender / 03 Alugar — sem menção a fiança ou avaliação gratuita.
-Trust strip embaixo (CRECI / 12 anos / Salto e região).
-
-### About
-**h2: "Conectando pessoas a *imóveis certos*."** Texto popular sobre Nayton, 12 anos, atendimento pessoal.
-
-### Cards de imóvel (boutique)
-- Numeração discreta "01", "02" no canto superior esquerdo da imagem (mono, fundo translúcido + blur)
+### Cards de imóvel
+- Numeração "01", "02" no canto superior esquerdo (mono, fundo translúcido + blur)
 - Etiqueta "À VENDA" / "PARA ALUGAR" no canto inferior esquerdo
 - Linha superior: bairro · filete dourado · tipo
 - Título serif 26px
-- Rodapé separado por filete fino: specs em mono compacto (esquerda) + preço serif (direita)
-- Hover: imagem zoom 1.06 em 1.2s, card sobe 3px
+- Rodapé: specs mono (esquerda) + preço serif (direita)
+- Hover: zoom 1.06 em 1.2s, card sobe 3px
 
 ### Mapa (Leaflet + OpenStreetMap)
-- Sem chave de API, sem atribuição (`attributionControl: false`)
-- Pins customizados com preço (`np-pin` + `np-pin-dot` + `np-pin-stem`)
-- Popup com foto, título, preço, e 3 botões: Ver detalhes / Google Maps / Como chegar (URLs públicas do Google Maps)
-- Mapa de busca: bounds nos pins filtrados
-- Mapa de detalhes: pin único no `prop.coords`
-- **Shift + Scroll** para zoom (não scroll normal — Lenis está ativo). Listener em fase de captura com `stopPropagation` para escapar do Lenis
-- Coordenadas plausíveis em `home.jsx` para os 8 imóveis (campo `coords: [lat, lng]` + `address`)
+- `attributionControl: false` — manter sempre
+- Pins customizados: `.np-pin` + `.np-pin-dot` + `.np-pin-stem`
+- Popup: foto, título, preço, botões Ver detalhes / Google Maps / Como chegar
+- Shift+Scroll para zoom (Lenis está ativo; listener em fase de captura)
+- Admin: LocationPicker com Nominatim (`/search?countrycodes=br`), sem API key
+- `mapLabel` por imóvel para customizar o texto do pin
 
-### Operação (filtros)
-3 opções: **Comprar / Alugar / Ambos** — tanto no quick search da home quanto no painel da página de Imóveis. "Ambos" mostra venda e aluguel juntos.
+### Filtros de busca
+3 modos: **Comprar / Alugar / Ambos**. Range de preço dinâmico baseado nos imóveis reais (arredondado para cima). Slider oculto no modo "Ambos".
 
-### Sem botão de favoritar
-Removido em todos os contextos (cards e detalhes). Manter apenas botão de compartilhar em Detalhes (`navigator.share` com fallback para copiar URL).
+## Admin (`/admin`)
 
-### Ícones
-**Font Awesome 6.5** (CDN no head). Componente `Icon({ name, size })` mapeia nomes lógicos → classes FA. Não usar SVGs custom para ícones.
+Login com `ADMIN_PASSWORD` (JWT via `ADMIN_SECRET`).
 
-### CTAs
-`.btn-clay` e `.search-go` agora são **ink/espresso escuro** (`#1F1A12` → `#2A2520` hover) com texto creme. Dourado fica reservado para acentos.
+Campos por imóvel:
+- Código: gerado automaticamente (`im-${Date.now().toString(36)}-${random}`) — readonly
+- Tipo, transação, bairro (select da lista de bairros cadastrados)
+- Preço/aluguel com máscara BRL (`CurrencyField`)
+- Características (`LinesField`): atualiza a cada keystroke; Enter cria nova linha
+- Capa e galeria: upload direto (sem campo de URL)
+- Localização: mapa interativo + busca por endereço (Nominatim) + `mapLabel` editável
+- Contador de anúncios por bairro calculado automaticamente no `save()`
 
-## Convenções de código
+### Padrões de componentes controlados no Admin
+- `CurrencyField`: estado local `text` + `lastNum.current` — evita que re-render do pai sobrescreva o valor formatado enquanto o usuário digita
+- `LinesField`: estado local `raw` + `lastJoined.current` — mesma lógica para textarea de features
+- `LocationPicker.onChange` usa `setDraft(prev => ...)` (functional update) para evitar closure stale em callbacks assíncronos do Nominatim
 
-- **`useState`/`useEffect`/`useRef`** já estão em escopo via `home.jsx`. `app.jsx` re-aliases como `useStateS`, `useEffectS`, `useMemoS`, `useRefS` para evitar colisão entre os arquivos Babel.
-- **Globais cross-script:** componentes de `home.jsx` são expostos em `window.AIcon`, `window.ANav`, `window.APROPERTIES`, `window.ANEIGHBORHOODS`, `window.AfmtBRL`, etc. (prefixo `A` para variant A.)
-- **Estilos:** `styles.css` em cada variant. Tokens CSS em `:root`. Nunca usar `const styles = {}` em escopo global.
-- **Imagens:** placeholders Unsplash. Quando o usuário fornecer fotos reais, copiar para `a/images/` e referenciar.
+## SEO
+
+- `generateMetadata` por página (`/imoveis` e `/imoveis/[id]`)
+- JSON-LD: `RealEstateAgent` no layout global, `CollectionPage` em `/imoveis`, `RealEstateListing` em `/imoveis/[id]`
+- Sitemap: `/` (weekly, 1.0) + `/imoveis` (daily, 0.9) + cada imóvel (weekly, 0.8)
+- `robots.txt`: libera tudo exceto `/admin` e `/api/`
+- OG image gerada via `next/og` em `/opengraph-image.tsx`
+- Canonical URLs em todas as páginas
+- Páginas de imóvel são `generateStaticParams` (SSG) com `revalidate: 60`
+
+## Uploads e CDN
+
+- Upload via `POST /api/upload` no backend (multer)
+- Arquivos em volume Docker `uploads` compartilhado entre backend e cdn
+- Frontend acessa via `/uploads/[...path]` → route handler runtime → proxy para `CDN_URL`
+- **Não usar rewrites** no `next.config.ts` para CDN — variáveis de env são baked no build
+
+## Variáveis de ambiente
+
+| Variável | Default | Uso |
+|---|---|---|
+| `DB_PASSWORD` | `np_password` | PostgreSQL |
+| `ADMIN_PASSWORD` | `admin123` | Login do admin |
+| `ADMIN_SECRET` | `np-salto-2024` | Chave JWT |
+| `SITE_URL` | `https://naytonpalma.com.br` | Sitemap, OG, JSON-LD |
+| `BACKEND_URL` | `http://localhost:4000` | Frontend → backend (interno Docker) |
+| `CDN_URL` | `http://localhost:4000` | Frontend → cdn (interno Docker) |
+| `FRONTEND_URL` | — | CORS no backend |
 
 ## Tom e copy
 
-- Português BR popular e fluido (não rebuscado, não floreado).
-- "Imóvel" não "propriedade".
-- Italics dourados para destacar 1-2 palavras chave por título (`<em>certo</em>`).
-- Sem numeração em seções ("Em destaque" não "01 — Em destaque").
-- Sem mention a fiança ou avaliação gratuita.
+- Português BR popular e fluido — não rebuscado, não floreado
+- "Imóvel" não "propriedade"
+- Italics dourados para 1-2 palavras chave por título (`<em>certo</em>`)
+- Sem numeração em seções
+- Sem menção a fiança ou avaliação gratuita
+- Sem emojis
 
 ## O que NÃO fazer
 
 - Não reintroduzir botão de favoritar
-- Não voltar a usar SVGs custom para ícones (use Font Awesome)
-- Não restaurar mapa SVG fake (usar Leaflet)
+- Não usar SVGs custom para ícones (Font Awesome 6.5)
+- Não usar mapa SVG fake (Leaflet)
 - Não numerar seções (sem "01 —")
-- Não inventar dados/stats novos sem o Nayton confirmar
-- Não usar emojis
+- Não inventar dados sem o Nayton confirmar
 - Não usar gradients agressivos como background
-- Manter `attributionControl: false` nos mapas
-- Não voltar para fundo creme dominante — manter branco com seções alternadas em cinza-pedra
+- Não voltar para fundo creme dominante
+- Não remover `attributionControl: false` dos mapas
+- Não usar hashes na URL para navegação (`#search`, `#details/id`)
+- Não usar rewrites no next.config.ts para URLs de CDN/backend
