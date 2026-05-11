@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1280" />
+<title>Nayton Palma · Corretor de Imóveis · Salto/SP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm"></script>
+<script crossorigin src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y"></script>
+</head>
+<body>
+<div id="intro" aria-hidden="true">
+  <div class="intro-bg" aria-hidden="true"></div>
+  <div class="intro-grain" aria-hidden="true"></div>
+  <div class="intro-stage">
+    <div class="intro-marker">
+      <span class="intro-marker-dot"></span>
+      <span class="intro-marker-text">EST · MMXIII</span>
+      <span class="intro-marker-dot"></span>
+    </div>
+    <div class="intro-logo-wrap">
+      <span class="intro-glow" aria-hidden="true"></span>
+      <img src="logo-np.png" alt="" class="intro-logo" />
+    </div>
+    <div class="intro-rule-row">
+      <span class="intro-rule"></span>
+      <span class="intro-monogram">N · P</span>
+      <span class="intro-rule"></span>
+    </div>
+    <div class="intro-name">Nayton Palma</div>
+    <div class="intro-tagline"><em>Corretagem residencial</em> em Salto e região</div>
+    <div class="intro-foot">
+      <span>CRECI 219.483-F</span>
+      <span class="intro-foot-sep">·</span>
+      <span>Salto · São Paulo</span>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var intro = document.getElementById('intro');
+  if (sessionStorage.getItem('np_intro_seen')) {
+    intro.parentNode.removeChild(intro);
+    return;
+  }
+  sessionStorage.setItem('np_intro_seen', '1');
+  document.body.classList.add('intro-locked');
+  setTimeout(function(){ intro.classList.add('is-leaving'); }, 3600);
+  setTimeout(function(){
+    intro.parentNode && intro.parentNode.removeChild(intro);
+    document.body.classList.remove('intro-locked');
+  }, 4600);
+})();
+</script>
+<div id="root"></div>
+<script>
+(function(){
+  if (typeof Lenis === 'undefined') return;
+  try {
+    var lenis = new Lenis({
+      duration: 1.2,
+      easing: function(t){ return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
+      smoothWheel: true,
+      lerp: 0.085
+    });
+    function raf(time){ lenis.raf(time); requestAnimationFrame(raf); }
+    requestAnimationFrame(raf);
+    window.__lenis = lenis;
+  } catch (e) { console.warn('Lenis init failed', e); }
+})();
+</script>
+<script type="text/babel" src="home.jsx"></script>
+<script type="text/babel" src="app.jsx"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB:       np_db
+      POSTGRES_USER:     np_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-np_password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U np_user -d np_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL:    postgresql://np_user:${DB_PASSWORD:-np_password}@postgres:5432/np_db
+      ADMIN_PASSWORD:  ${ADMIN_PASSWORD:-admin123}
+      ADMIN_SECRET:    ${ADMIN_SECRET:-np-salto-2024}
+      UPLOAD_DIR:      /app/uploads
+      ALLOWED_ORIGINS: http://localhost:3000,${FRONTEND_URL:-}
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cdn:
+    image: nginx:alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./cdn/nginx.conf:/etc/nginx/nginx.conf:ro
+      - uploads:/app/uploads:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      ADMIN_SECRET:   ${ADMIN_SECRET:-np-salto-2024}
+      BACKEND_URL:    http://backend:4000
+      CDN_URL:        http://cdn:8080
+      SITE_URL:       ${SITE_URL:-https://naytonpalma.com.br}
+    depends_on:
+      backend:
+        condition: service_started
+      cdn:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
